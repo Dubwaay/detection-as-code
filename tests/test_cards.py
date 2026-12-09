@@ -25,8 +25,13 @@ def load(folder: Path) -> tuple[dict, cards.Card]:
     return rule, cards.read(card_path)
 
 
-def same(value: str | None, shown: str) -> bool:
-    """The card shows values with whitespace collapsed, and a trailing ... cuts a long value."""
+def same(value: str | list[str] | None, shown: str) -> bool:
+    """The card shows values with whitespace collapsed, and a trailing ... cuts a long value.
+
+    A field from a JSON array matches when one of its values does.
+    """
+    if isinstance(value, list):
+        return any(same(item, shown) for item in value)
     if value is None:
         return False
     value = " ".join(value.split())
