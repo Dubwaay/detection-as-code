@@ -24,8 +24,13 @@ def cases() -> list:
     return params
 
 
-def matches(value: str | None, pattern: str) -> bool:
-    """Splunk-style wildcard match: * is any text, case does not matter."""
+def matches(value: str | list[str] | None, pattern: str) -> bool:
+    """Splunk-style wildcard match: * is any text, case does not matter.
+
+    A field from a JSON array matches when one of its values does.
+    """
+    if isinstance(value, list):
+        return any(matches(item, pattern) for item in value)
     regex = ".*".join(re.escape(part) for part in pattern.split("*"))
     return value is not None and re.fullmatch(regex, value, re.IGNORECASE) is not None
 

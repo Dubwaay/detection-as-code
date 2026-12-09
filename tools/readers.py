@@ -4,14 +4,19 @@ The reader is picked by the sourcetype of the dataset. Each reader sets `_time`,
 the event in ISO 8601 UTC, as Splunk does. Correlation rules count events in windows of it.
 """
 
+import json
 import re
 import xml.etree.ElementTree as ET
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from datetime import UTC, datetime
+from functools import partial
 from pathlib import Path
 
 from tools.cases import Dataset
 from tools.datasets import fetch
+
+# A field from a JSON array holds a list of values, every other field a string.
+Event = dict[str, str | list[str]]
 
 
 def _local(tag: str) -> str:
@@ -78,10 +83,50 @@ def linux_audit_records(path: Path) -> Iterator[dict[str, str]]:
         yield record
 
 
-READERS = {"XmlWinEventLog": xml_events, "linux_audit": linux_audit_records}
+def _flatten(value: object, name: str, event: Event) -> None:
+    """Field names as Splunk gives them: keys joined by dots, {} after the name of an array."""
+    if isinstance(value, dict):
+        for key, item in value.items():
+            _flatten(item, f"{name}.{key}" if name else key, event)
+    elif isinstance(value, list):
+        for item in value:
+            _flatten(item, f"{name}{{}}", event)
+    else:
+        # json_events reads numbers as text, so only true, false and null are not strings
+        text = value if isinstance(value, str) else json.dumps(value)
+        if "{}" in name:
+            values = event.setdefault(name, [])
+            assert isinstance(values, list)
+            values.append(text)
+        else:
+            event[name] = text
 
 
-def events(dataset: Dataset) -> Iterator[dict[str, str]]:
+def json_events(path: Path, time_field: str) -> Iterator[Event]:
+    """One JSON object per line. Every value of an array, at any depth, goes to one list."""
+    for line in path.read_text(encoding="utf-8").split("\n"):
+        if not line.strip():
+            continue
+        event: Event = {}
+        # numbers stay as written: 1.50 is not read as 1.5
+        _flatten(json.loads(line, parse_int=str, parse_float=str), "", event)
+        time = event.get(time_field)
+        if isinstance(time, str):
+            event["_time"] = time
+        yield event
+
+
+# The field with the event time, by sourcetype. Splunk sets it with TIMESTAMP_FIELDS.
+JSON_TIME = {"kube:audit": "requestReceivedTimestamp", "aws:cloudtrail": "eventTime"}
+
+READERS: dict[str, Callable[[Path], Iterator[Event]]] = {
+    "XmlWinEventLog": xml_events,
+    "linux_audit": linux_audit_records,
+    **{sourcetype: partial(json_events, time_field=f) for sourcetype, f in JSON_TIME.items()},
+}
+
+
+def events(dataset: Dataset) -> Iterator[Event]:
     try:
         reader = READERS[dataset.sourcetype]
     except KeyError:
