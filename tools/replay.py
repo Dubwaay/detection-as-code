@@ -1,5 +1,7 @@
 """Run a Sigma rule over log events in SQLite."""
 
+import copy
+import json
 import re
 import sqlite3
 from pathlib import Path
@@ -9,9 +11,14 @@ from sigma.collection import SigmaCollection
 from sigma.pipelines.sysmon import sysmon_pipeline
 from sigma.processing.pipeline import ProcessingItem, ProcessingPipeline
 from sigma.processing.transformations import FieldMappingTransformation
+from sigma.types import SigmaExists, SigmaNull
+
+from tools.readers import Event
+
+ROW = "_event"  # number of the event, from 1
 
 
-def columns(events: list[dict[str, str]]) -> dict[str, str]:
+def columns(events: list[Event]) -> dict[str, str]:
     """The SQLite column of each field name. SQLite ignores case in column names.
 
     Sysmon spells one field two ways in different events (SourceProcessGUID, SourceProcessGuid):
@@ -36,8 +43,38 @@ def columns(events: list[dict[str, str]]) -> dict[str, str]:
     return result
 
 
-def run(rule_path: Path, events: list[dict[str, str]]) -> list[dict[str, str]]:
-    """Events the rule matches."""
+class MultivalueBackend(sqliteBackend):
+    """A field with {} in its name comes from a JSON array and holds a JSON list.
+
+    As in Splunk, the field matches when one of its values matches. json_each turns the list
+    into rows, and the condition is tested on each of them.
+    """
+
+    VALUE = "__value__"
+
+    def escape_and_quote_field(self, field: str) -> str:
+        if field == self.VALUE:
+            # json_each gives the value without a column type: CAST lets 443 match "443"
+            return "CAST(value AS TEXT) COLLATE NOCASE"
+        return super().escape_and_quote_field(field)
+
+    def convert_condition_field_eq_val(self, cond, state):
+        # null and exists test the field itself, which is NULL when the array is absent or empty
+        if (
+            not cond.field
+            or "{}" not in cond.field
+            or isinstance(cond.value, SigmaNull | SigmaExists)
+        ):
+            return super().convert_condition_field_eq_val(cond, state)
+        array = self.escape_and_quote_field(cond.field)
+        one = copy.copy(cond)
+        one.field = self.VALUE
+        test = super().convert_condition_field_eq_val(one, state)
+        return f"EXISTS (SELECT 1 FROM json_each({array}) WHERE {test})"
+
+
+def run(rule_path: Path, events: list[Event]) -> list:
+    """Events the rule matches, or the result rows of a correlation rule."""
     rule = SigmaCollection.from_yaml(rule_path.read_text(encoding="utf-8"))
     fields = columns(events)
     # pySigma writes the SQL; the Sysmon pipeline turns category process_access into EventID=10.
@@ -48,16 +85,11 @@ def run(rule_path: Path, events: list[dict[str, str]]) -> list[dict[str, str]]:
             items=[ProcessingItem(FieldMappingTransformation(moved), identifier="own_columns")]
         )
     # Correlation windows are counted on _time, the field the readers set.
-    (query,) = sqliteBackend(pipeline, timestamp_field="_time").convert(rule)
+    (query,) = MultivalueBackend(pipeline, timestamp_field="_time").convert(rule)
 
-    order = list(dict.fromkeys(fields.values()))
-    position = {column: i for i, column in enumerate(order)}
-    rows = []
-    for event in events:
-        row: list[str | None] = [None] * len(order)
-        for name, value in event.items():
-            row[position[fields[name]]] = value
-        rows.append(row)
+    stored: dict[str, list[str]] = {}  # lower-case column -> field names it holds
+    for name, column in fields.items():
+        stored.setdefault(column.lower(), []).append(name)
 
     db = sqlite3.connect(":memory:")
     # SQLite has the REGEXP operator but no function behind it. |re in a rule needs one.
@@ -66,22 +98,32 @@ def run(rule_path: Path, events: list[dict[str, str]]) -> list[dict[str, str]]:
         2,
         lambda pattern, value: value is not None and re.search(pattern, value) is not None,
     )
-    # Sigma matches strings case-insensitively; NOCASE makes "=" do the same.
-    spec = ", ".join(f'"{column}" TEXT COLLATE NOCASE' for column in order)
-    db.execute(f"CREATE TABLE logs ({spec})")
-    db.executemany(f"INSERT INTO logs VALUES ({', '.join('?' * len(order))})", rows)
+    db.execute(f'CREATE TABLE logs ("{ROW}" INTEGER PRIMARY KEY)')
+    db.executemany("INSERT INTO logs VALUES (?)", [(n,) for n in range(1, len(events) + 1)])
+    # A table holds at most 2000 columns, and a JSON log with request bodies has more fields.
+    # So a column is added only when the query asks for it.
     while True:
         try:
             cursor = db.execute(query)
             break
         except sqlite3.OperationalError as error:
-            # A field the rule checks can be absent from every event, like a0 of EXECVE in a
-            # log of PATH records. An empty column lets that part of the rule not match.
-            # Names of nested JSON fields have dots and braces: user.username, containers{}.name.
             missing = re.fullmatch(r"no such column: (.+)", str(error))
             if not missing:
                 raise
-            column = missing[1].replace('"', '""')
-            db.execute(f'ALTER TABLE logs ADD COLUMN "{column}" TEXT COLLATE NOCASE')
-    names = [d[0] for d in cursor.description]
-    return [dict(zip(names, row, strict=True)) for row in cursor]
+            column = missing[1]
+            quoted = column.replace('"', '""')
+            # Sigma matches strings case-insensitively; NOCASE makes "=" do the same.
+            db.execute(f'ALTER TABLE logs ADD COLUMN "{quoted}" TEXT COLLATE NOCASE')
+            # A field absent from every event, like a0 of EXECVE in a log of PATH records,
+            # stays NULL, and that part of the rule does not match.
+            names = stored.get(column.lower(), [])
+            values = []
+            for n, event in enumerate(events, 1):
+                value = next((event[name] for name in names if name in event), None)
+                if value is not None:
+                    values.append((json.dumps(value) if isinstance(value, list) else value, n))
+            db.executemany(f'UPDATE logs SET "{quoted}" = ? WHERE "{ROW}" = ?', values)
+    found = [dict(zip([d[0] for d in cursor.description], row, strict=True)) for row in cursor]
+    if found and ROW in found[0]:
+        return [events[row[ROW] - 1] for row in found]
+    return found
