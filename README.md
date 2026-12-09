@@ -23,7 +23,7 @@ with a detection card that covers its blind spots, false positives and triage st
 | Path | Contents |
 |---|---|
 | [`detections/`](detections) | Rules grouped by platform, one folder per rule |
-| [`tests/`](tests) | pytest checks for rules, test cases and cards |
+| [`tests/`](tests) | pytest checks for rules, test cases, cards, log readers and the replay |
 | [`tools/`](tools) | Log readers, SQLite replay, card parser, goodlog script, pinned ATT&CK release |
 | [`.github/workflows/`](.github/workflows) | CI and the weekly ATT&CK release check |
 
