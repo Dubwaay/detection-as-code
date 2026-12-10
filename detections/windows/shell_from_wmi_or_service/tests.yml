@@ -10,6 +10,7 @@ cases:
         source: XmlWinEventLog:Microsoft-Windows-Sysmon/Operational
     expect:
       min_results: 6
+      max_results: 6
       fields_present: [Computer, User, ParentImage, CommandLine]
       match: {ParentImage: '*\WmiPrvSE.exe'}
   - name: tp_smbexec
@@ -34,6 +35,7 @@ cases:
         source: XmlWinEventLog:Microsoft-Windows-Sysmon/Operational
     expect:
       min_results: 1
+      max_results: 1
       match: {CommandLine: '*start /b /min powershell*'}
   - name: fp_atomic_normal_activity
     description: Atomic Red Team T1547.001 run, 342 process starts and no shell started by WMI or a service.
