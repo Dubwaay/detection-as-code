@@ -73,7 +73,7 @@ A blind spot appears whenever one of these assumptions breaks, for example when 
 | Installer custom actions | `SourceImage` msiexec.exe, vendor CustomAction.dll in `CallTrace` | the Zoom installer is excluded by `filter_optional_zoom`, 1 event on win10-client and 1 on win11-client. Others by `CallTrace` in a `filter_optional_*` |
 | Process Explorer run as administrator | procexp64.exe, 0x1fffff about every 1.3 seconds while it runs, procexp64.exe as the first frame after the system libraries in `CallTrace` | kept: Process Explorer opens lsass with the same access as a dumping tool. Listed in `tools/goodlog-known-fps.csv` |
 | Administrator dumping lsass for troubleshooting | taskmgr.exe or ProcDump in an interactive admin session, a .dmp file written by it or its child (Sysmon event 11) | confirm with the administrator, no exclusion |
-| Antivirus, EDR and backup agents | `SourceImage` under the vendor folder in Program Files, full access | not seen in the test logs or goodlog. Exclude by full path in a `filter_optional_*` |
+| Antivirus, EDR and backup agents | `SourceImage` under the vendor folder in Program Files, vendor DLLs in `CallTrace`, full access | not seen in the test logs or goodlog. Exclude by `SourceImage` and a vendor DLL in `CallTrace` together, as `filter_optional_zoom` does. A dumping tool copied to the agent's path has the same `SourceImage` and the same exe in `CallTrace` |
 
 ## Validation
 
