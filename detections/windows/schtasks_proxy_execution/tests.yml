@@ -10,6 +10,7 @@ cases:
         source: XmlWinEventLog:Microsoft-Windows-Sysmon/Operational
     expect:
       min_results: 2
+      max_results: 2
       fields_present: [Computer, User, ParentImage, CommandLine]
       match: {CommandLine: '*wmic process call create*:59e9c935*'}
   - name: fp_atomic_normal_activity
