@@ -47,6 +47,7 @@ Blind spots
 - A child other than cmd.exe or PowerShell: wscript, cscript, mshta, or a program that WMI starts directly, as wmiexec `-silentcommand` does.
 - A service whose binary is the attacker's own program, as with Impacket psexec (RemComSvc) and Sysinternals PsExec (PSEXESVC.exe or the name set with `-r`).
 - A command under WmiPrvSE.exe with `\TEMP\nessus_` in the line. `filter_optional_nessus` drops it, and an attacker can add the string on purpose.
+- An edited script file that an excluded agent command runs. The command line stays the same.
 
 Assumptions
 
@@ -62,7 +63,7 @@ A blind spot appears whenever one of these assumptions breaks, for example when 
 | Source | How to recognise it | Handling |
 |---|---|---|
 | Nessus credentialed scans | cmd.exe under WmiPrvSE.exe writing to `\TEMP\nessus_*` | excluded by `filter_optional_nessus`. 11 commands cut in BOTS v1 |
-| Management and monitoring agents | PowerShell or cmd.exe under WmiPrvSE.exe, agent script or path in `CommandLine`, agent service account in `User` | not seen in the test logs, goodlog or BOTS. Exclude by `CommandLine` and `User` together in a `filter_optional_*` |
+| Management and monitoring agents | PowerShell or cmd.exe under WmiPrvSE.exe, agent script or path in `CommandLine`, agent service account in `User` | not seen in the test logs, goodlog or BOTS. Exclude by the whole `CommandLine` and `User` together in a `filter_optional_*`. A filter on part of the line also drops an attacker command that contains that part |
 | Vulnerability scanners other than Nessus | cmd.exe under WmiPrvSE.exe, scanner file names in `CommandLine`, Security event 4624 from the scanner host | not seen in the test logs, goodlog or BOTS. Exclude by the `CommandLine` pattern, as `filter_optional_nessus` does |
 | Services with a shell as the binary path | services.exe parent, command line matches `Service File Name` in Security event 4697 or System event 7045 | not seen in the test logs, goodlog or BOTS. Confirm with the service owner |
 
