@@ -46,6 +46,7 @@ Blind spots
 - A share picked with the `-share` key that has no `$` in its name.
 - A renamed cmd.exe.
 - Impacket atexec, which redirects to `%windir%\Temp\<random>.tmp` and reads the file through `ADMIN$`.
+- A command run under the account of an excluded script that writes to the same output file.
 
 Assumptions
 
@@ -59,7 +60,7 @@ A blind spot appears whenever one of these assumptions breaks, for example when 
 
 | Source | How to recognise it | Handling |
 |---|---|---|
-| Admin or inventory scripts | cmd.exe `/Q` with the redirect, the same `ParentImage` and `User` on every run of the script | not seen in the test logs, goodlog or BOTS. Exclude by `ParentImage` and `User` together in a `filter_optional_*` |
+| Admin or inventory scripts | cmd.exe `/Q` with the redirect, the same output file and `User` on every run of the script | not seen in the test logs, goodlog or BOTS. Exclude by the output file in `CommandLine` and `User` together in a `filter_optional_*`. wmiexec runs cmd.exe under WmiPrvSE.exe too, so `ParentImage` does not tell them apart |
 
 ## Validation
 
