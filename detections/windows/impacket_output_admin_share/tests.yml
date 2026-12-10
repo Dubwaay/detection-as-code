@@ -10,6 +10,7 @@ cases:
         source: XmlWinEventLog:Microsoft-Windows-Sysmon/Operational
     expect:
       min_results: 7
+      max_results: 7
       fields_present: [Computer, User, ParentImage, CommandLine]
       match: {ParentImage: '*\WmiPrvSE.exe'}
   - name: tp_dcomexec
@@ -21,7 +22,8 @@ cases:
         sourcetype: XmlWinEventLog
         source: XmlWinEventLog:Microsoft-Windows-Sysmon/Operational
     expect:
-      min_results: 1
+      min_results: 7
+      max_results: 7
       match: {ParentImage: '*\explorer.exe'}
   - name: tp_smbexec
     description: Impacket smbexec. A service starts cmd.exe, which writes the command and its redirect to C$ into a .bat file.
