@@ -22,7 +22,8 @@ cases:
         sourcetype: XmlWinEventLog
         source: XmlWinEventLog:Microsoft-Windows-Sysmon/Operational
     expect:
-      min_results: 1
+      min_results: 6
+      max_results: 6
       match: {Image: '*\taskhostw.exe', OriginalFileName: 'PowerShell.EXE'}
   - name: tp_renamed_script_host
     description: Same run. cscript.exe copied to notepad.exe in AppData\Roaming.
@@ -33,7 +34,8 @@ cases:
         sourcetype: XmlWinEventLog
         source: XmlWinEventLog:Microsoft-Windows-Sysmon/Operational
     expect:
-      min_results: 1
+      min_results: 6
+      max_results: 6
       match: {Image: '*\notepad.exe', OriginalFileName: 'cscript.exe'}
   - name: fp_atomic_normal_activity
     description: Atomic Red Team T1547.001 run. File name and OriginalFileName differ for four programs, none of them an interpreter. unsecapp.exe (unsecapp.dll), dfsrs.exe (dfsr.exe), splunk-monitornohandle.exe (SplunkMonNoHandle.exe), liteagent.exe (xenagent.exe). Six more log OriginalFileName as -.

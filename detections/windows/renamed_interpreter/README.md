@@ -19,7 +19,7 @@ Tooling
 ## Strategy Abstract
 
 - Sysmon event 1 with `OriginalFileName` is the only data source. No enrichment.
-- The rule fires when `OriginalFileName` names one of six interpreters, cmd.exe, PowerShell, pwsh, wscript, cscript or mshta, and the file name in `Image` is not one of their usual names.
+- The rule fires when `OriginalFileName` names one of six interpreters, cmd.exe, PowerShell, pwsh, wscript, cscript or mshta, and the file name in `Image` is not the usual name of that interpreter.
 - The rule has no filters, see False Positives.
 
 ## Technical Context
@@ -43,7 +43,6 @@ The list is limited to interpreters on purpose. In the false positive test data 
 
 Blind spots
 
-- One interpreter renamed to another, like cscript.exe as wscript.exe.
 - An edited `OriginalFileName`.
 - Other programs under system names.
 - Double extensions on files that are not interpreters (T1036.007).
