@@ -65,8 +65,8 @@ A blind spot appears whenever one of these assumptions breaks, for example when 
 
 | Source | How to recognise it | Handling |
 |---|---|---|
-| Administrator checking a module with ls, ldd or sha256sum or searching for its name with grep, find or dpkg -S | a program that only reads in `a0`, a login session in `AUID` of the SYSCALL record, a terminal | not seen in the test logs. Confirm with the administrator. If one such `a0` repeats, add a `filter_optional_*` block with it |
-| Vulnerability scanner or integrity check script that names module files | the same command at regular times, no terminal | not seen in the test logs. Add a `filter_optional_*` block with its `a0` and path |
+| Administrator checking a module with ls, ldd or sha256sum or searching for its name with grep, find or dpkg -S | a program that only reads in `exe` and a login session in `AUID` of the SYSCALL record, a terminal | not seen in the test logs. Confirm with the administrator, no exclusion. `a0` is set by the caller: bash `exec -a ls cp …` logs `cp` with `a0` ls |
+| Vulnerability scanner or integrity check script that names module files | the same command at regular times, no terminal | not seen in the test logs. Confirm with the scanner owner, no exclusion. EXECVE has no program file, and the attacker's own program can repeat any argument list |
 | Source build or vendor installer of a third party PAM module | install or cp in `a0`, a new module name, make or the installer in the `ppid` chain | not seen in the test logs. Confirm with the change owner, no exclusion |
 | Command that names another library with pam_ inside its name, such as libpam_misc.so | the file is outside the module folders, such as /usr/lib/x86_64-linux-gnu/libpam_misc.so | not seen in the test logs. Add a `filter_optional_*` block with its name |
 
