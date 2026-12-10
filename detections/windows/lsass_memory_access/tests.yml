@@ -9,7 +9,8 @@ cases:
         sourcetype: XmlWinEventLog
         source: XmlWinEventLog:Microsoft-Windows-Sysmon/Operational
     expect:
-      min_results: 1
+      min_results: 53
+      max_results: 53
       fields_present: [Computer, SourceImage, GrantedAccess]
       match: {SourceImage: '*\procdump64.exe'}
   - name: tp_creddump_mimikatz
@@ -21,7 +22,8 @@ cases:
         sourcetype: XmlWinEventLog
         source: XmlWinEventLog:Microsoft-Windows-Sysmon/Operational
     expect:
-      min_results: 1
+      min_results: 5
+      max_results: 5
       match: {SourceImage: '*\mimikatz.exe'}
   - name: fp_atomic_normal_activity
     description: Atomic Red Team T1547.001 run, no credential dumping. System processes and a CALDERA agent script still open lsass.
