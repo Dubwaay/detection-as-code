@@ -25,14 +25,19 @@ detection:
       - 'wscript.exe'
       - 'cscript.exe'
       - 'MSHTA.EXE'
-  filter_main_interpreter_name:
-    Image|endswith:
-      - '\cmd.exe'
-      - '\powershell.exe'
-      - '\pwsh.exe'
-      - '\wscript.exe'
-      - '\cscript.exe'
-      - '\mshta.exe'
+  filter_main_own_name:
+    - OriginalFileName|startswith: 'Cmd.Exe'
+      Image|endswith: '\cmd.exe'
+    - OriginalFileName|startswith: 'PowerShell.EXE'
+      Image|endswith: '\powershell.exe'
+    - OriginalFileName|startswith: 'pwsh.dll'
+      Image|endswith: '\pwsh.exe'
+    - OriginalFileName|startswith: 'wscript.exe'
+      Image|endswith: '\wscript.exe'
+    - OriginalFileName|startswith: 'cscript.exe'
+      Image|endswith: '\cscript.exe'
+    - OriginalFileName|startswith: 'MSHTA.EXE'
+      Image|endswith: '\mshta.exe'
   condition: selection and not 1 of filter_main_*
 fields:
   - UtcTime
